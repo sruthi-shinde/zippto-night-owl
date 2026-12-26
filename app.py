@@ -119,8 +119,10 @@ if delivered_all.empty:
 night_orders_all = delivered_all[delivered_all["is_night"]].copy()
 night_enabled_stores = stores[stores["night_enabled"].fillna(False).astype(bool)].copy()
 first_night = LAUNCH_DATE.date()
-last_order_date = delivered_all["created_at_ist"].max().date()
-calendar_nights = len(pd.date_range(first_night, last_order_date, freq="D"))
+# The fixed cost is incurred for every operating night, even when that night
+# has no delivered orders. Use the dataset coverage date, not the last sale.
+last_dataset_date = orders["created_at_ist"].max().date()
+calendar_nights = len(pd.date_range(first_night, last_dataset_date, freq="D"))
 store_cost_per_night = float(costs["night_store_cost_per_store_per_night_inr"])
 fixed_night_cost_total = len(night_enabled_stores) * calendar_nights * store_cost_per_night
 night_variable_cm = float(night_orders_all["variable_cm"].sum())
@@ -138,7 +140,7 @@ c.metric("Fixed night-store cost", f"₹{fixed_night_cost_total:,.0f}")
 d.metric("Fully loaded CM / night order", f"₹{night_fully_loaded_per_order:,.2f}")
 st.caption(
     f"Full-period fixed cost = {len(night_enabled_stores)} night-enabled stores × "
-    f"{calendar_nights} calendar nights ({first_night} to {last_order_date}) × "
+    f"{calendar_nights} calendar nights ({first_night} to {last_dataset_date}) × "
     f"₹{store_cost_per_night:,.0f}. This includes store-nights with zero orders. "
     "Filters below affect operational views, not this full-period KPI."
 )

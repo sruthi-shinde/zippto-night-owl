@@ -145,6 +145,44 @@ st.caption(
     "Filters below affect operational views, not this full-period KPI."
 )
 
+
+# Show fully loaded day/night margin side by side.
+full_band_rows = []
+for is_night, label in [(True, "Night"), (False, "Day")]:
+    subset = delivered_all[delivered_all["is_night"].eq(is_night)]
+    variable_total = float(subset["variable_cm"].sum())
+    fixed_cost = fixed_night_cost_total if is_night else 0.0
+    full_band_rows.append({
+        "hour_band": label,
+        "orders": len(subset),
+        "variable_cm": variable_total,
+        "fixed_night_store_cost": fixed_cost,
+        "fully_loaded_cm": variable_total - fixed_cost,
+        "fully_loaded_cm_per_order": (variable_total - fixed_cost) / len(subset),
+    })
+st.dataframe(pd.DataFrame(full_band_rows).round(2), use_container_width=True, hide_index=True)
+
+st.subheader("Fully Loaded Night Margin by City")
+city_night = night_orders_all.groupby("city").agg(
+    night_orders=("order_id", "count"),
+    variable_cm=("variable_cm", "sum"),
+)
+stores_by_city = night_enabled_stores.groupby("city")["store_id"].nunique()
+city_night["night_store_cost"] = (
+    city_night.index.map(stores_by_city).fillna(0)
+    * calendar_nights
+    * store_cost_per_night
+)
+city_night["fully_loaded_cm"] = city_night["variable_cm"] - city_night["night_store_cost"]
+city_night["fully_loaded_cm_per_order"] = (
+    city_night["fully_loaded_cm"] / city_night["night_orders"]
+)
+st.dataframe(
+    city_night.reset_index().sort_values("fully_loaded_cm_per_order").round(2),
+    use_container_width=True,
+    hide_index=True,
+)
+
 st.divider()
 st.sidebar.header("Operational Filters")
 city_options = ["All"] + sorted(delivered_all["city"].dropna().unique().tolist())

@@ -2,7 +2,8 @@
 
 **Analysis window:** delivered orders on or after 28 September 2026, 00:00 IST  
 **Night:** 00:00–03:59 IST  
-**Data source:** supplied Zippto Night Owl v1.1 files and cost sheet
+**Data source:** supplied Zippto Night Owl v1.1 files and cost sheet  
+**SQL:** `prepare.sql` builds the tables; `analysis.sql` contains the query for each numbered question.
 
 | Q | Answer |
 |---|---|

@@ -24,6 +24,15 @@ streamlit run app.py
 
 The Streamlit app runs the cleaning step before loading metrics, so its results are built from `orders.csv` using the same cleaning rules as the analysis scripts.
 
+To run the DuckDB query workflow from the repository root:
+
+```bash
+duckdb zippto.duckdb < prepare.sql
+duckdb zippto.duckdb < analysis.sql
+```
+
+The first script prepares the cleaned tables; the second runs the 12 business-question queries.
+
 ## Main files
 
 | File | Purpose |
@@ -32,6 +41,8 @@ The Streamlit app runs the cleaning step before loading metrics, so its results 
 | `clean_data.py` | Timestamp standardization, city normalization, and de-duplication |
 | `cleaned_orders.csv` | Generated cleaned transaction data |
 | `contribution_margin.py` | Night/day and city contribution-margin calculations |
+| `prepare.sql` | DuckDB tables, cleaning and cost-window preparation |
+| `analysis.sql` | SQL answers for the 12 business questions |
 | `contribution_margin_night_day.csv` | Night vs day margin output |
 | `contribution_margin_by_city.csv` | Fully loaded night margin by city |
 | `app.py` | Interactive Streamlit dashboard |

@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -26,7 +28,7 @@ st.caption(
 @st.cache_data
 def load_data():
     required = [
-        "cleaned_orders.csv",
+        "orders.csv",
         "customers.csv",
         "stores.csv",
         "cost_rider_by_hour.csv",
@@ -36,6 +38,21 @@ def load_data():
     missing = [name for name in required if not (BASE_DIR / name).exists()]
     if missing:
         raise FileNotFoundError("Missing project files: " + ", ".join(missing))
+
+    # Rebuild the cleaned file from the raw source so the dashboard and
+    # documented SQL answers use the same duplicate and timestamp rules.
+    clean_result = subprocess.run(
+        [sys.executable, str(BASE_DIR / "clean_data.py")],
+        cwd=BASE_DIR,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if clean_result.returncode != 0:
+        raise RuntimeError(
+            "clean_data.py failed: "
+            + (clean_result.stderr[-2000:] or clean_result.stdout[-2000:])
+        )
 
     orders = pd.read_csv(BASE_DIR / "cleaned_orders.csv")
     customers = pd.read_csv(BASE_DIR / "customers.csv")

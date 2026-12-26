@@ -136,8 +136,8 @@ if delivered_all.empty:
 night_orders_all = delivered_all[delivered_all["is_night"]].copy()
 night_enabled_stores = stores[stores["night_enabled"].fillna(False).astype(bool)].copy()
 first_night = LAUNCH_DATE.date()
-# The fixed cost is incurred for every operating night, even when that night
-# has no delivered orders. Use the dataset coverage date, not the last sale.
+# The cost window ends on the last delivered-order date in the analysis data.
+# Within that window, every night-enabled store is charged, even with zero orders.
 last_order_date = delivered_all["created_at_ist"].max().date()
 calendar_nights = len(pd.date_range(first_night, last_order_date, freq="D"))
 store_cost_per_night = float(costs["night_store_cost_per_store_per_night_inr"])

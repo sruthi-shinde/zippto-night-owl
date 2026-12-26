@@ -45,10 +45,14 @@ orders = orders[~orders["is_test"].fillna(False).astype(bool)].copy()
 
 orders.to_csv(folder / "cleaned_orders.csv", index=False)
 
-raw_utc_rows = int(
-    pd.to_datetime(pd.read_csv(folder / "orders.csv", usecols=["created_at"])["created_at"],
-                   errors="coerce").astype(str).str.endswith("Z").sum()
-)
+# Count the original timestamp suffix before parsing. Parsing first converts
+# UTC "Z" suffixes to "+00:00", which would undercount them.
+raw_timestamp_strings = pd.read_csv(
+    folder / "orders.csv",
+    usecols=["created_at"],
+    dtype={"created_at": "string"},
+)["created_at"]
+raw_utc_rows = int(raw_timestamp_strings.str.endswith("Z", na=False).sum())
 
 print("========== FINAL CLEANING REPORT ==========")
 print(f"Original raw rows: {original_count:,}")

@@ -67,3 +67,12 @@ See [answers.md](answers.md) for the 12 detailed answers and [CFO_Decision_Memo.
 - The total night-store fixed cost is 16 stores × 56 nights × ₹2,300 = ₹20,60,800.
 - Refunds are linked to the parent order for net-GMV and refund-rate analysis. They are not subtracted from the specified contribution-margin formula.
 - The raw source has 1,133 exact full-row duplicate copies. The broader parent-order-ID + status de-duplication collapses 3,702 rows in total; these are reported separately to avoid conflating exact duplicates with repeated business keys.
+
+
+## Submission links
+
+- [Business analysis report](report.md)
+- [CFO decision memo](CFO_Decision_Memo.md)
+- [Answers to the 12 business questions](answers.md)
+- [Live Streamlit dashboard](https://zippto-night-owl-sruthi.streamlit.app/)
+- [SQL preparation and analysis](prepare.sql) · [12 question queries](analysis.sql)

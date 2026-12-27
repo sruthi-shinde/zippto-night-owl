@@ -1,5 +1,5 @@
 -- 1. Load raw
-CREATE TABLE raw AS SELECT * FROM read_csv('data/orders.csv', header=true, all_varchar=true);
+CREATE TABLE raw AS SELECT * FROM read_csv('orders.csv', header=true, all_varchar=true);
 -- 2. One timezone (legacy_pos is UTC, app is IST), one city spelling, refunds linked to parent
 CREATE TABLE std AS SELECT
   regexp_replace(order_id,'-R$','') AS order_id, customer_id, store_id, status,

@@ -148,13 +148,22 @@ night_fully_loaded_per_order = (
     night_fully_loaded_cm / len(night_orders_all) if len(night_orders_all) else 0.0
 )
 
+# Q8 repeat rate: among customers with at least one post-launch night order,
+# the share who placed two or more night orders.
+night_orders_per_customer = night_orders_all.groupby("customer_id")["order_id"].count()
+night_repeat_rate = (
+    float(night_orders_per_customer.ge(2).mean() * 100)
+    if not night_orders_per_customer.empty else 0.0
+)
+
 # Global headline economics remain stable when a user changes dashboard filters.
 st.header("Full-period Night Economics")
-a, b, c, d = st.columns(4)
+a, b, c, d, e = st.columns(5)
 a.metric("Night orders", f"{len(night_orders_all):,}")
 b.metric("Night-enabled stores", f"{len(night_enabled_stores):,}")
 c.metric("Fixed night-store cost", f"₹{fixed_night_cost_total:,.0f}")
 d.metric("Fully loaded CM / night order", f"₹{night_fully_loaded_per_order:,.2f}")
+e.metric("Night repeat rate", f"{night_repeat_rate:.2f}%")
 st.caption(
     f"Full-period fixed cost = {len(night_enabled_stores)} night-enabled stores × "
     f"{calendar_nights} calendar nights ({first_night} to {last_order_date}) × "
@@ -276,6 +285,31 @@ if not filtered.empty:
                title="Filtered Variable Contribution Margin by City", text_auto=".2s"),
         use_container_width=True,
     )
+
+    st.subheader("City → Store Drill-down")
+    drill_city_options = sorted(filtered["city"].dropna().unique().tolist())
+    if drill_city_options:
+        drill_city = st.selectbox(
+            "Select a city to inspect its stores",
+            drill_city_options,
+            key="store_drill_city",
+        )
+        store_view = filtered[filtered["city"] == drill_city]
+        store_summary = store_view.groupby("store_id").agg(
+            delivered_orders=("order_id", "count"),
+            gmv=("gmv", "sum"),
+            aov=("gmv", "mean"),
+            variable_cm=("variable_cm", "sum"),
+            variable_cm_per_order=("variable_cm", "mean"),
+        ).reset_index()
+        st.dataframe(
+            store_summary.sort_values("variable_cm_per_order").round(2),
+            use_container_width=True,
+            hide_index=True,
+        )
+        st.caption(
+            "Store results respect the selected city, hour band, week and experiment group filters."
+        )
 
 st.subheader("Weekly Performance")
 if not filtered.empty:

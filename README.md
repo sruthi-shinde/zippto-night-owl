@@ -71,7 +71,8 @@ See [answers.md](answers.md) for the 12 detailed answers and [CFO_Decision_Memo.
 
 ## Submission links
 
-- [Business analysis report](report.md)
+- [Final business analysis report (PDF)](report.pdf)
+- [Markdown report and methodology](report.md)
 - [CFO decision memo](CFO_Decision_Memo.md)
 - [Answers to the 12 business questions](answers.md)
 - [Live Streamlit dashboard](https://zippto-night-owl-sruthi.streamlit.app/)

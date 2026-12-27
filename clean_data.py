@@ -1,80 +1,58 @@
-
 import pandas as pd
 from pathlib import Path
 
-folder = Path(__file__).parent
+folder = Path(__file__).resolve().parent
+raw = pd.read_csv(folder / "orders.csv", dtype={"created_at": "string"})
+original_rows = len(raw)
 
-# Load original orders
-orders = pd.read_csv(folder / "orders.csv")
-original_count = len(orders)
+# Q10 exact full-row duplicate copies are counted separately from repeated keys.
+exact_duplicate_rows = int(raw.duplicated().sum())
+raw_utc_rows = int(raw["created_at"].str.endswith("Z", na=False).sum())
+orders = raw.drop_duplicates().copy()
 
-# 1. Remove exact duplicate rows
-orders = orders.drop_duplicates().copy()
-exact_duplicates_removed = original_count - len(orders)
+# Refund IDs ending in -R are transactions linked to their parent order.
+orders["order_id"] = orders["order_id"].astype(str).str.replace(r"-R$", "", regex=True)
 
-# 2. Normalize city names
 city_mapping = {
-    "bombay": "Mumbai",
-    "mumbai": "Mumbai",
-    "blr": "Bengaluru",
-    "bangalore": "Bengaluru",
-    "bengaluru": "Bengaluru",
-    "gurgaon": "Gurugram",
-    "gurugram": "Gurugram",
-    "hyd": "Hyderabad",
-    "hyderabad": "Hyderabad"
+    "bombay": "Mumbai", "mumbai": "Mumbai",
+    "blr": "Bengaluru", "bangalore": "Bengaluru", "bengaluru": "Bengaluru",
+    "gurgaon": "Gurugram", "gurugram": "Gurugram",
+    "hyd": "Hyderabad", "hyderabad": "Hyderabad",
 }
+orders["city"] = orders["city"].astype(str).str.strip().str.lower().map(city_mapping)
 
-orders["city"] = (
-    orders["city"].str.strip().str.lower().map(city_mapping)
+# Legacy POS timestamps are UTC (Z); app timestamps are already IST.
+legacy_utc = orders["created_at"].str.endswith("Z", na=False)
+timestamps_utc = pd.Series(pd.NaT, index=orders.index, dtype="datetime64[ns, UTC]")
+timestamps_utc.loc[legacy_utc] = pd.to_datetime(
+    orders.loc[legacy_utc, "created_at"], utc=True, format="mixed"
 )
-
-# 3. Convert timestamps to IST
-def convert_to_ist(row):
-    timestamp = pd.Timestamp(row["created_at"])
-
-    if row["source_system"] == "legacy_pos":
-        return timestamp.tz_convert("Asia/Kolkata")
-
-    return timestamp.tz_localize("Asia/Kolkata")
-
-orders["created_at_ist"] = orders.apply(
-    convert_to_ist, axis=1
+app_local = pd.to_datetime(orders.loc[~legacy_utc, "created_at"], format="mixed")
+timestamps_utc.loc[~legacy_utc] = (
+    app_local.dt.tz_localize("Asia/Kolkata").dt.tz_convert("UTC")
 )
+orders["created_at_ist"] = timestamps_utc.dt.tz_convert("Asia/Kolkata")
 
-# 4. Remove duplicate delivered records by order_id
-delivered_mask = orders["status"] == "DELIVERED"
-delivered = orders[delivered_mask].copy()
-other_rows = orders[~delivered_mask].copy()
+# One row per canonical parent order ID + status; retain the earliest timestamp.
+after_exact_count = len(orders)
+orders = orders.sort_values("created_at_ist").drop_duplicates(
+    subset=["order_id", "status"], keep="first"
+).copy()
+business_key_duplicate_rows = after_exact_count - len(orders)
 
-delivered = delivered.drop_duplicates(
-    subset=["order_id"],
-    keep="first"
-)
-
-# 5. Combine delivered and other records
-orders = pd.concat(
-    [delivered, other_rows],
-    ignore_index=True
-)
-
-# 6. Remove test orders
-orders = orders[orders["is_test"] == False].copy()
-
-# 7. Save cleaned dataset
+orders["is_test"] = orders["is_test"].astype(str).str.strip().str.lower().eq("true")
+test_rows_removed = int(orders["is_test"].sum())
+orders = orders.loc[~orders["is_test"]].copy()
 orders.to_csv(folder / "cleaned_orders.csv", index=False)
 
-# 8. Print cleaning report
 print("========== FINAL CLEANING REPORT ==========")
-print("Original rows:", original_count)
-print("Exact duplicate rows removed:", exact_duplicates_removed)
-print("Repeated delivered records removed:", 
-      len(orders[orders["status"] == "DELIVERED"]) * 0 + 
-      (339116 - 339116))  # We will verify the final count below
-print("Final cleaned rows:", len(orders))
-print("Remaining test orders:", orders["is_test"].sum())
-print("Remaining duplicate delivered IDs:",
-      orders[orders["status"] == "DELIVERED"]["order_id"].duplicated().sum())
+print(f"Original raw rows: {original_rows:,}")
+print(f"Exact duplicate full rows removed: {exact_duplicate_rows:,}")
+print(f"Additional non-identical repeated order_id + status rows removed: {business_key_duplicate_rows:,}")
+print(f"UTC-stamped raw rows: {raw_utc_rows:,}")
+print(f"Test rows removed after de-duplication: {test_rows_removed:,}")
+print(f"Final cleaned rows: {len(orders):,}")
+print("Status counts after cleaning:", orders["status"].value_counts().to_dict())
+print(f"Remaining repeated order_id + status rows: {int(orders.duplicated(['order_id', 'status']).sum()):,}")
 print("Cities:", sorted(orders["city"].dropna().unique()))
-
-print("\nSaved: cleaned_orders.csv")
+print("Saved: cleaned_orders.csv")
